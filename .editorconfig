@@ -1,7 +1,7 @@
 # ===========================================================================
-# agent-linux (AirymaxOS) cloudnative submodule EditorConfig
+# agentrt-linux (AirymaxOS) cloudnative submodule EditorConfig
 # https://editorconfig.org
-# Identical to top-level agent-linux/.editorconfig
+# Identical to top-level agentrt-linux/.editorconfig
 # ===========================================================================
 
 root = true

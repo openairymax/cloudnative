@@ -1,33 +1,40 @@
-# ===========================================================================
-# agent-linux (AirymaxOS) cloudnative submodule CMakeLists.txt
-# 构建入口：agentctl CLI + CRD + Controller + Scheduler + Registry + Packager
-# 决策 F1：最小可编译骨架（非桩）
-# ===========================================================================
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# cloudnative/CMakeLists.txt — 云原生子仓的用户态构建入口
+#
+# 职责：构建 CRD 校验与规划件、agentctl 命令行；lib/ 提供各件共用的
+# JSON 读取件。agentctl 依赖 headers_install 导出的 UAPI 头，未提供
+# AIRY_HDR_ROOT 时跳过该目标并给出提示，其余目标不依赖内核头。
+#
+# 策略：C11；-Wall -Wextra -Werror；_FORTIFY_SOURCE=2；栈保护。
 
 cmake_minimum_required(VERSION 3.20)
 
 project(airy_cloudnative
 	VERSION 0.1.1
 	LANGUAGES C
-	DESCRIPTION "AirymaxOS cloudnative submodule — agentctl + control plane")
+	DESCRIPTION "AirymaxOS cloudnative submodule — CRD + agentctl")
 
-# ---------------------------------------------------------------------------
-# C 标准：C11（用户态 CLI）
-# ---------------------------------------------------------------------------
+include(GNUInstallDirs)
+
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_C_EXTENSIONS OFF)
 
 # ---------------------------------------------------------------------------
 # [SC] 头文件引用（OS-IRON-014 / 决策 G1）
-# 唯一物理宿主：kernel/include/uapi/linux/airymax/
-# 禁止物理副本，通过 -idirafter 引用
+# 唯一物理宿主：kernel/include/uapi/linux/airymax/，禁止物理副本。
+# 用户态只能针对 headers_install 导出的 UAPI 头构建：源码树的
+# kernel/include/uapi 依赖 __EXPORTED_HEADERS__ 与内核内部头，
+# 直接当搜索根会与 libc 的 loff_t/blkcnt_t 等定义冲突。
+# 导出根经 -DAIRY_HDR_ROOT 传入；未传时只跳过 agentctl。
 # ---------------------------------------------------------------------------
-# 与 services 同一做法：该树是内核 UAPI 副本，用 -idirafter 置于系统头
-# 之后。这样 <linux/airymax/*> 由本树解析，而 <linux/types.h> 等仍取
-# glibc 的已安装 UAPI 头；用 -I 会反过来遮蔽系统头，且 uapi 树里的
-# linux/stddef.h 依赖内核构建内部头，用户态不可直接引用。
-add_compile_options(-idirafter ${CMAKE_SOURCE_DIR}/../kernel/include/uapi)
+if(AIRY_HDR_ROOT)
+	include_directories(${AIRY_HDR_ROOT})
+	message(STATUS "cloudnative: 使用 UAPI 导出根 ${AIRY_HDR_ROOT}")
+else()
+	message(STATUS "cloudnative: 未提供 AIRY_HDR_ROOT，跳过 agentctl")
+endif()
 
 # ---------------------------------------------------------------------------
 # 编译选项（OS-STD-FMT-001/002）
@@ -41,15 +48,19 @@ add_compile_options(
 	-D_FORTIFY_SOURCE=2
 )
 
-# ---------------------------------------------------------------------------
-# 子目录：agentctl CLI
-# 0.1.1 仅 agentctl 可编译，其余 1.0.1 补齐
-# ---------------------------------------------------------------------------
-add_subdirectory(agentctl)
+option(BUILD_TESTING "构建并注册云原生用户态测试" ON)
+if(BUILD_TESTING)
+	enable_testing()
+endif()
 
-# ---------------------------------------------------------------------------
-# 安装规则
-# ---------------------------------------------------------------------------
-install(TARGETS agentctl
-	RUNTIME DESTINATION bin
-)
+add_subdirectory(lib)
+
+if(AIRY_HDR_ROOT)
+	add_subdirectory(agentctl)
+	install(TARGETS agentctl RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+endif()
+
+add_subdirectory(crd)
+add_subdirectory(shim)
+add_subdirectory(cni)
+add_subdirectory(supernode)

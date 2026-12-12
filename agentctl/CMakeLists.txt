@@ -9,7 +9,13 @@ add_executable(agentctl
 	agentctl.c
 )
 
-# [SC] 头文件搜索根由顶层 CMakeLists.txt 统一登记
+# [SC] 头文件搜索根由顶层 CMakeLists.txt 统一登记：导出根可直接当 include
+# 根，源码树的原样内核头只经 -idirafter 排在系统目录之后。
+if(DEFINED AIRY_HDR_ROOT)
+	target_include_directories(agentctl PRIVATE ${AIRY_HDR_ROOT})
+else()
+	target_compile_options(agentctl PRIVATE -idirafter "${AIRY_UAPI_DIR}")
+endif()
 
 # 编译定义
 target_compile_definitions(agentctl

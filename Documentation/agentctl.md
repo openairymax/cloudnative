@@ -16,7 +16,7 @@ License: GPL-2.0-only
 
 agentctl 是 AirymaxOS 云原生控制面的命令行入口，提供：
 
-- 状态查询（读取 `/proc/airy/status`）
+- 状态查询（读取 `/proc/airy/fault_log`）
 - A-IPC 契约校验（验证 `AIRY_IPC_MAGIC`）
 - 版本信息展示
 - 后续版本扩展为完整的 Operator 控制面客户端（list/get/create/delete）
@@ -31,7 +31,7 @@ AirymaxOS 云原生控制面 CLI 工具。
 选项:
   -h, --help      显示帮助
   -v, --version   显示版本
-  -s, --status    读取 /proc/airy/status 并打印
+  -s, --status    读取 /proc/airy/fault_log 并打印
 
 无参数时打印版本横幅与 A-IPC magic 校验结果。
 ```
@@ -49,18 +49,22 @@ agentctl: 使用 -h 查看帮助
 
 ```bash
 $ agentctl -s
-=== /proc/airy/status ===
-agent_count: 3
-active_agents: 2
-fault_count: 0
-ipc_messages: 12345
+=== /proc/airy/fault_log ===
+pending: 2
+lost: 0
+0 3 4097 1784562248123456789
+1 7 4356 1784562249123456789
 ```
+
+首行 `pending` 与 `lost` 来自 A-UEF 环头，其后每行是仍在环内的事件：
+`序号 Agent id 故障码 时间戳(ns)`。读该节点是 peek 语义，只复制当前
+环内容，不推进 `macro_d` 的消费游标。
 
 如果 AirymaxOS 内核模块未加载，会输出错误提示：
 
 ```bash
 $ agentctl -s
-agentctl: 无法打开 /proc/airy/status: No such file or directory
+agentctl: 无法打开 /proc/airy/fault_log: No such file or directory
 agentctl: 提示 — AirymaxOS 内核模块未加载时该文件不存在
 ```
 
@@ -124,3 +128,4 @@ agentrt 用户态有对应的 `airyctl` 工具（ecosystem/airyctl），
 | 版本 | 日期 | 变更 |
 |------|------|------|
 | 0.1.1 | 2026-07-20 | 初始最小可编译实现：getopt_long + magic 校验 + 状态读取 |
+| 0.1.1 | 2026-12-12 | 状态查询改读 `/proc/airy/fault_log`；内核侧从未发布 `/proc/airy/status` |

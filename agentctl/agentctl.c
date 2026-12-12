@@ -5,14 +5,14 @@
  * agentctl.c — AirymaxOS 云原生控制面 CLI 工具
  *
  * 职责：
- *   提供 agentctl 命令行工具，用于查询 AirymaxOS 运行状态、
- *   验证 A-IPC 消息头契约、显示版本信息。0.1.1 阶段为最小可编译
- *   CLI 骨架，后续版本将扩展为完整的 Operator 控制面客户端。
+ *   提供 agentctl 命令行工具，用于查询 AirymaxOS 故障环、验证 A-IPC
+ *   消息头契约、显示版本信息。当前版本只有这三个选项；完整的
+ *   Operator 控制面客户端属后续版本。
  *
  * 选项：
  *   -h, --help      显示帮助
  *   -v, --version   显示版本
- *   -s, --status    读取 /proc/airy/status 并打印
+ *   -s, --status    读取 /proc/airy/fault_log 并打印
  *
  * 决策 F1：真实可编译实现（非桩，非空 main）。
  *   默认无参数时打印版本横幅与 A-IPC magic 校验结果。
@@ -44,7 +44,11 @@
 #define AGENTCTL_BANNER		\
 	"agentctl v" AGENTCTL_VERSION " - Airymax cloud-native control plane"
 
-#define AGENTCTL_STATUS_PATH	"/proc/airy/status"
+/*
+ * 故障环由内核的 obs 模块以只读 0444 发布；peek 语义下读取只复制当前
+ * 环内容，不推进 macro_d 的消费游标。
+ */
+#define AGENTCTL_STATUS_PATH	"/proc/airy/fault_log"
 #define AGENTCTL_STATUS_BUF	4096
 
 /* ─── 选项定义 ──────────────────────────────────────────────────────── */
@@ -76,7 +80,7 @@ static void agentctl_usage(FILE *out, const char *prog)
 		"选项:\n"
 		"  -h, --help      显示帮助\n"
 		"  -v, --version   显示版本\n"
-		"  -s, --status    读取 /proc/airy/status 并打印\n"
+		"  -s, --status    读取 /proc/airy/fault_log 并打印\n"
 		"\n"
 		"无参数时打印版本横幅与 A-IPC magic 校验结果。\n"
 		"\n"
@@ -111,7 +115,7 @@ static int agentctl_check_ipc_magic(void)
 }
 
 /*
- * agentctl_show_status - 读取 /proc/airy/status 并打印
+ * agentctl_show_status - 读取 /proc/airy/fault_log 并打印
  *
  * 返回值：0 成功，-1 失败（文件不存在或读取错误）
  */

@@ -69,7 +69,7 @@ build) is now centralized in the management repository under `ci/suites/cloudnat
 
 ## Development Guide
 
-- **Branch**: `feature/official-hubs-01` (the management repo stays on `main`).
+- **Branch**: `main` (the management repo stays on `main`).
 - **DCO**: every commit must be `Signed-off-by` (`git commit -s`).
 - **Commit prefix**: `cloudnative:`.
 - **Code style**: Go — `gofmt`; Rust — `cargo fmt` (4-space); run formatters before submitting.
